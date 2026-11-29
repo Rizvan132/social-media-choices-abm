@@ -27,5 +27,5 @@ The aim is to examine how individual decisions and social influence can produce 
 - Outcomes: Adoption rates and patterns of behavioural diffusion
 
 ## Project Status
-Initial research question and model concept — subject to group discussion and refinement.# social-media-choices-abm
+Initial research question and model concept - subject to group discussion and refinement.# social-media-choices-abm
 Agent-based modelling of social influence and sustainable consumer choices for Applied Systems Sciences 1, University of Graz.
