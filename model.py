@@ -1,4 +1,3 @@
-
 from dataclasses import dataclass
 import random
 
@@ -18,9 +17,31 @@ def run_simulation(
     num_users=100,
     social_influence=0.5,
     decision_threshold=0.5,
-    simulation_steps=20,
-    seed=42
+    simulation_steps=100,
+    seed=42,
+    initial_adoption_rate=0.20,
+    connections_per_user=5,
+    seeding_strategy="preference"
 ):
+    # Validate model parameters
+    if not isinstance(num_users, int) or num_users < 1:
+        raise ValueError("num_users must be a positive integer")
+
+    if not 0 <= social_influence <= 1:
+        raise ValueError("social_influence must be between 0 and 1")
+
+    if not 0 <= decision_threshold <= 1:
+        raise ValueError("decision_threshold must be between 0 and 1")
+
+    if not 0 <= initial_adoption_rate <= 1:
+        raise ValueError("initial_adoption_rate must be between 0 and 1")
+
+    if not isinstance(connections_per_user, int) or connections_per_user < 0:
+        raise ValueError("connections_per_user must be a non-negative integer")
+
+    if not isinstance(simulation_steps, int) or simulation_steps < 1:
+        raise ValueError("simulation_steps must be a positive integer")
+
     rng = random.Random(seed)
 
     # Create a new population for every run
@@ -44,21 +65,43 @@ def run_simulation(
 
         simulation_connections[user.user_id] = rng.sample(
             possible_friends,
-            min(5, len(possible_friends))
+            min(connections_per_user, len(possible_friends))
         )
 
     # Initialize sustainable purchasing adoption
-    for user in simulation_users:
-        if user.sustainable_preference >= 0.8:
-            user.adopted = True
+    num_initial_adopters = round(
+        num_users * initial_adoption_rate
+    )
+
+    if seeding_strategy == "preference":
+        ranked_users = sorted(
+            simulation_users,
+            key=lambda user: user.sustainable_preference,
+            reverse=True
+        )
+
+    elif seeding_strategy == "random":
+        ranked_users = simulation_users.copy()
+        rng.shuffle(ranked_users)
+
+    else:
+        raise ValueError("Invalid seeding strategy")
+    
+
+    for user in ranked_users[:num_initial_adopters]:
+        user.adopted = True
 
     initial_adopters = sum(
         user.adopted for user in simulation_users
     )
 
     adoption_history = [
-        initial_adopters / num_users * 100
+        round(initial_adopters / num_users * 100, 10)
     ]
+
+    # Initialize stabilization indicators
+    stabilized = False
+    stabilization_time = None
 
     # Simulate social influence over time
     for step in range(simulation_steps):
@@ -97,14 +140,46 @@ def run_simulation(
         )
 
         adoption_history.append(
-            total_adopters / num_users * 100
+            round(total_adopters / num_users * 100, 10)
         )
+
+        # Stop when no additional agents adopt
+        if not new_adopters:
+            stabilized = True
+            stabilization_time = step + 1
+            break
+
+    # Calculate cascade magnitude
+    cascade_magnitude = round(
+        adoption_history[-1] - adoption_history[0],
+        10
+    )
+
+    # Classify large adoption cascades
+    large_cascade = cascade_magnitude >= 30.0
+
+    # Calculate maximum single-step adoption increase
+    max_adoption_increase = round(
+        max(
+            (
+                adoption_history[i] - adoption_history[i - 1]
+                for i in range(1, len(adoption_history))
+            ),
+            default=0.0
+        ),
+        10
+    )
 
     return {
         "initial_adoption": adoption_history[0],
         "final_adoption": adoption_history[-1],
         "adoption_history": adoption_history,
-        "total_users": num_users
+        "total_users": num_users,
+        "stabilized": stabilized,
+        "stabilization_time": stabilization_time,
+        "cascade_magnitude": cascade_magnitude,
+        "max_adoption_increase": max_adoption_increase,
+        "large_cascade": large_cascade
     }
 
 
