@@ -61,7 +61,8 @@ def write_csv(path, rows, columns=None):
 
 # SECTION 4: Run experimental simulations
 
-def run_grid(output, levels, rates, seeds, settings):
+def run_grid(output, levels, rates, seeds, settings,
+             screen_step=0.05):
 
     output.mkdir(parents=True, exist_ok=True)
 
@@ -245,8 +246,8 @@ def run_grid(output, levels, rates, seeds, settings):
 
         for left, right in zip(levels, levels[1:]):
 
-            # Only screen neighbouring 0.05 settings
-            if round(right - left, 2) != 0.05:
+            # Only screen neighbouring parameter settings
+            if round(right - left, 2) != screen_step:
                 continue
 
             a = {
@@ -323,7 +324,7 @@ def run_grid(output, levels, rates, seeds, settings):
     )
 
     print(
-        f"{len(flags)} candidate transitions on 0.05 grid"
+        f"{len(flags)} candidate transitions on {screen_step:.2f} grid"
     )
 
     print(f"Results saved in: {output}")
@@ -339,7 +340,7 @@ def main():
 
     parser.add_argument(
         "--mode",
-        choices=["pilot", "full", "sensitivity"],
+        choices=["pilot", "full", "fine", "sensitivity"],
         default="pilot"
     )
 
@@ -370,6 +371,44 @@ def main():
             SEEDS,
             BASE
         )
+
+    # Fine-resolution experiments
+
+    elif args.mode == "fine":
+
+        fine_regions = {
+
+            0.05: list(range(45, 56)),
+
+            0.10: list(range(55, 61)),
+
+            0.20: (
+                list(range(70, 76))
+                + list(range(80, 86))
+            ),
+
+            0.30: list(range(55, 61)),
+
+            0.40: list(range(50, 61))
+
+        }
+
+        for rate, values in fine_regions.items():
+
+            levels = [
+                value / 100 for value in values
+            ]
+
+            run_grid(
+                root / "fine" / f"initial_{round(rate * 100)}",
+                levels,
+                [rate],
+                SEEDS,
+                BASE,
+                screen_step=0.01
+            )
+
+
 
     # SECTION 9: Sensitivity analysis
 
